@@ -24,7 +24,7 @@ next mirror run.
 ## One-time preparation
 
 1. Confirm the package icon still matches the official thunderbolt-only source described in
-   `icons/README.md`.
+   `n8n-nodes-thunderphone/icons/README.md`.
 2. Register the public repository's workflow as the package's npm trusted publisher (the
    `npm trust` command needs npm 11.15.0 or newer; sign in as a package maintainer):
 
@@ -38,14 +38,25 @@ next mirror run.
 
 ## Release checks
 
-From the package root:
+## Repository layout
+
+The package itself is `n8n-nodes-thunderphone/`. The repository root is a private npm workspace
+that only exists for development: it owns the lockfile and the `overrides` that move the build
+tooling's (`@n8n/node-cli`) transitive dependencies onto patched versions. n8n's lint rule and
+community-package scanner forbid `overrides` in a community node's own `package.json`, and they
+check only that file, so the overrides live one level up and never ship. Use Node 24 (the CLI's
+`isolated-vm` dependency requires it). Regenerate the lockfile with npm 11
+(`npx npm@11 install`): npm 10's resolver crashes on these overrides, though `npm ci` works on
+either.
+
+From the repository root:
 
 ```bash
 npm ci
 npm test
 npm run lint
 npm run build
-npm pack --dry-run
+npm pack --dry-run -w n8n-nodes-thunderphone
 ```
 
 Then install the packed tarball into a disposable n8n instance and verify:
@@ -81,18 +92,19 @@ registry and a real payload has been captured and tested.
 
 ## Publish a release
 
-1. Add a `CHANGELOG.md` entry and bump `package.json` (and `package-lock.json`) to the approved
+1. Add a `n8n-nodes-thunderphone/CHANGELOG.md` entry and bump `n8n-nodes-thunderphone/package.json`
+   (and the root `package-lock.json`) to the approved
    version in the monorepo. Merge; the mirror workflow pushes the snapshot to the public
    repository's `main`.
 2. Confirm the public `main` head carries the new version, then create and push a tag in the form
    `v<package-version>` on that commit, for example `v0.1.1`. The **Publish to npm** workflow
-   (`.github/workflows/publish.yml`) fails if the tag does not match `package.json`'s version.
+   (`.github/workflows/publish.yml`) fails if the tag does not match the package's version.
 3. Watch the workflow. It runs the tests, lint and build, then publishes with
-   `npm publish --access public --provenance`.
+   `npm publish -w n8n-nodes-thunderphone --access public --provenance`.
 4. Confirm the npm page shows the expected version, repository link, README, MIT license and the
    provenance statement ("Built and signed on GitHub Actions").
 5. Run `npx @n8n/scan-community-package n8n-nodes-thunderphone` against the published version
-   (the scanner needs Node 22). Do not submit it to the Creator Portal if the scanner fails.
+   (the scanner needs Node 22 or newer). Do not submit it to the Creator Portal if the scanner fails.
 6. Install the published version in a disposable n8n instance and repeat the credential and
    trigger smoke tests.
 
@@ -100,7 +112,7 @@ registry and a real payload has been captured and tested.
 
 1. Sign in to the n8n Creator Portal at `https://creators.n8n.io/nodes`.
 2. Start a node submission and enter `n8n-nodes-thunderphone` as the npm package.
-3. Use the listing description and three examples from `README.md`.
+3. Use the listing description and three examples from `n8n-nodes-thunderphone/README.md`.
 4. Link the public GitHub source and ThunderPhone API documentation.
 5. Confirm that the package has no runtime dependencies, is MIT licensed, and passes the n8n
    linter and package scanner. State plainly whether the version carries provenance.

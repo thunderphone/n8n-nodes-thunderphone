@@ -1,6 +1,10 @@
 name: CI
 
 # Mirrored from the ThunderPhone monorepo (integrations/n8n/.github/workflows/); edit it there.
+#
+# The repository root is a private npm workspace that only holds the build tooling's lockfile and
+# its security overrides; the published package is n8n-nodes-thunderphone/. Node 24 because the
+# n8n-node CLI's isolated-vm dependency requires it.
 
 on:
   push:
@@ -20,10 +24,10 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
       - run: npm ci
       - run: npm test
       - run: npm run lint
       - run: npm run build
-      - run: npm pack --dry-run
+      - run: npm pack --dry-run -w n8n-nodes-thunderphone

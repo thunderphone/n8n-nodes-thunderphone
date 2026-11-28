@@ -1,64 +1,24 @@
 {
-	"name": "n8n-nodes-thunderphone",
-	"version": "0.1.1",
-	"description": "n8n nodes for ThunderPhone calls, campaigns, agents, phone numbers, and webhook events.",
+	"name": "n8n-nodes-thunderphone-workspace",
+	"private": true,
+	"description": "Build workspace for n8n-nodes-thunderphone. Not published; the package is in n8n-nodes-thunderphone/.",
 	"license": "MIT",
-	"homepage": "https://thunderphone.com/docs",
-	"keywords": [
-		"n8n-community-node-package",
-		"n8n",
-		"thunderphone",
-		"voice-ai",
-		"webhook"
+	"workspaces": [
+		"n8n-nodes-thunderphone"
 	],
-	"author": {
-		"name": "ThunderPhone",
-		"email": "support@thunderphone.com",
-		"url": "https://thunderphone.com"
-	},
-	"repository": {
-		"type": "git",
-		"url": "git+https://github.com/thunderphone/n8n-nodes-thunderphone.git"
-	},
-	"bugs": {
-		"url": "https://github.com/thunderphone/n8n-nodes-thunderphone/issues"
-	},
-	"main": "dist/nodes/ThunderPhone/ThunderPhone.node.js",
 	"scripts": {
-		"build": "n8n-node build",
-		"build:watch": "tsc --watch",
-		"dev": "n8n-node dev",
-		"lint": "n8n-node lint",
-		"lint:fix": "n8n-node lint --fix",
+		"build": "npm run build -w n8n-nodes-thunderphone --",
+		"lint": "npm run lint -w n8n-nodes-thunderphone --",
+		"test": "npm test -w n8n-nodes-thunderphone --",
+		"dev": "npm run dev -w n8n-nodes-thunderphone --",
 		"format": "prettier --write .",
-		"format:check": "prettier --check .",
-		"test": "vitest run",
-		"release": "n8n-node release",
-		"prepublishOnly": "n8n-node prerelease"
+		"format:check": "prettier --check ."
 	},
-	"files": [
-		"dist"
-	],
-	"n8n": {
-		"n8nNodesApiVersion": 1,
-		"strict": true,
-		"credentials": [
-			"dist/credentials/ThunderPhoneApi.credentials.js"
-		],
-		"nodes": [
-			"dist/nodes/ThunderPhone/ThunderPhone.node.js",
-			"dist/nodes/ThunderPhone/ThunderPhoneTrigger.node.js"
-		]
-	},
-	"devDependencies": {
-		"@n8n/node-cli": "0.48.5",
-		"@types/node": "^24.10.0",
-		"eslint": "9.39.4",
-		"prettier": "3.8.3",
-		"typescript": "5.9.3",
-		"vitest": "4.1.11"
-	},
-	"peerDependencies": {
-		"n8n-workflow": "*"
+	"overrides": {
+		"glob@>=9.0.0 <14.0.2": "^14.0.3",
+		"minimatch@>=7.0.0 <11.0.1": "^11.0.1",
+		"qs": "^6.16.1",
+		"stream-json": "^3.6.0",
+		"uuid": "^11.1.1"
 	}
 }
