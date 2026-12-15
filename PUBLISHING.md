@@ -81,7 +81,12 @@ Then install the packed tarball into a disposable n8n instance and verify:
 5. Add Contacts and Start Campaign work against a draft campaign.
 6. Activating each trigger creates one ThunderPhone webhook endpoint with the n8n Production URL.
 7. The endpoint method is `POST`, valid signatures run the workflow, and invalid signatures get
-   `401`.
+   `401`. Replaying a captured delivery (same headers and body) more than 5 minutes after it was
+   signed gets `401`. Replaying a captured delivery (same signature timestamp) for an `event_id` the
+   workflow already ran on gets `200` and starts no execution, including after an n8n restart
+   (this proves n8n saved the trigger's static data from the webhook request); so does a second
+   copy within 20 seconds of the first. A freshly signed retry of the same `event_id` more than
+   20 seconds later runs the workflow again, by design (a lost hand-off must not lose the event).
 8. Deactivating the workflow deletes the ThunderPhone webhook endpoint.
 9. Confirm outbound-number options prefer `outbound_eligible` when the field exists and otherwise
    include only active VoIP numbers whose verification status is `verified` or

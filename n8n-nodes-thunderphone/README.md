@@ -16,9 +16,32 @@ pull requests are welcome here; accepted changes are applied in the monorepo and
 > `404` because ThunderPhone delivers signed JSON with `POST`.
 
 The ThunderPhone Trigger registers its own endpoint when an n8n workflow is activated. It uses
-the node's Production URL, stores the signing secret in n8n workflow static data, verifies every
-`X-ThunderPhone-Signature` HMAC against the raw request body, and deletes the endpoint when the
-workflow is deactivated.
+the node's Production URL, stores the signing secret in n8n workflow static data, and deletes the
+endpoint when the workflow is deactivated. Every request must carry a valid
+`X-ThunderPhone-Signature-V2` (an HMAC over the timestamp, method, path and raw body) signed within
+5 minutes of the n8n server's clock; anything else gets `401`, so keep that clock in sync.
+ThunderPhone delivers at least once and retries a delivery that got no `2xx` for 24 hours, with the
+same `event_id` and a fresh signature each time. The trigger answers `200` without starting the
+workflow when a copy repeats a signature it has already seen (a captured request replayed inside
+the 5-minute window) or arrives within 20 seconds of an accepted copy of the same event (two copies
+at once). A retry that comes later starts the workflow again. ThunderPhone sends the first retry
+a minute or more after the first attempt and never sooner than 30 seconds after that attempt
+failed, so a retry is never mistaken for a simultaneous copy.
+
+That trade-off is deliberate. The trigger cannot see whether n8n went on to start the run after it
+accepted a delivery: if n8n failed to create or queue the execution and answered with an error,
+the retry is the only copy left, so dropping it would lose the event. The cost is that a run can
+repeat when n8n did start it but ThunderPhone never got the `200` (a timeout or a dropped
+connection). Separately, n8n offers community nodes no store that several processes can update
+atomically, so on an n8n that runs more than one webhook process (queue mode with webhook
+workers, or several instances behind a load balancer), two copies that reach different processes
+at the same moment can both start the workflow; each still carries a valid signature, so it came
+from ThunderPhone or is a replay of a real delivery inside the 5-minute window. If the workflow has
+side effects (creating records, sending messages, placing calls), key them on the event ID
+downstream, so a repeat is harmless rather than skipped: pass `event_id` as the idempotency key of
+each system you write to, or upsert on it instead of inserting. If you keep your own record of
+handled events, write it in the workflow's last step, after the side effects succeed, so a run that
+fails part-way is retried rather than marked done.
 
 ## Nodes
 

@@ -1,6 +1,6 @@
 {
 	"name": "n8n-nodes-thunderphone",
-	"version": "0.1.1",
+	"version": "0.2.0",
 	"description": "n8n nodes for ThunderPhone calls, campaigns, agents, phone numbers, and webhook events.",
 	"license": "MIT",
 	"homepage": "https://thunderphone.com/docs",

@@ -11,8 +11,12 @@ import { NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 import { errorStatusCode, responseObjects, thunderPhoneApiRequest } from './GenericFunctions';
 import {
 	eventTypesForTrigger,
+	claimEventId,
+	forgetProcessEventIds,
+	parseSignatureV2,
+	requestTargetFromUrl,
 	type ThunderPhoneTriggerEvent,
-	verifyThunderPhoneSignature,
+	verifyThunderPhoneSignatureV2,
 } from './TriggerHelpers';
 
 interface WebhookEndpoint extends IDataObject {
@@ -27,6 +31,14 @@ function sameEvents(left: string[], right: string[]): boolean {
 
 function signatureHeader(value: string | string[] | undefined): string | undefined {
 	return Array.isArray(value) ? value[0] : value;
+}
+
+function clearSigningState(webhookData: IDataObject): void {
+	const webhookId = webhookData.webhookId as string | undefined;
+	if (webhookId) forgetProcessEventIds(webhookId);
+	delete webhookData.webhookId;
+	delete webhookData.webhookSecret;
+	delete webhookData.processedEventIds;
 }
 
 export class ThunderPhoneTrigger implements INodeType {
@@ -94,8 +106,7 @@ export class ThunderPhoneTrigger implements INodeType {
 					(candidate) => String(candidate.id) === webhookId,
 				) as WebhookEndpoint | undefined;
 				if (!endpoint) {
-					delete webhookData.webhookId;
-					delete webhookData.webhookSecret;
+					clearSigningState(webhookData);
 					return false;
 				}
 
@@ -113,8 +124,7 @@ export class ThunderPhoneTrigger implements INodeType {
 					'DELETE',
 					`/v1/developer/webhook-endpoints/${webhookId}`,
 				);
-				delete webhookData.webhookId;
-				delete webhookData.webhookSecret;
+				clearSigningState(webhookData);
 				return false;
 			},
 			async create(this: IHookFunctions): Promise<boolean> {
@@ -147,7 +157,7 @@ export class ThunderPhoneTrigger implements INodeType {
 				const webhookData = this.getWorkflowStaticData('node');
 				const webhookId = webhookData.webhookId as string | undefined;
 				if (!webhookId) {
-					delete webhookData.webhookSecret;
+					clearSigningState(webhookData);
 					return true;
 				}
 				try {
@@ -159,8 +169,7 @@ export class ThunderPhoneTrigger implements INodeType {
 				} catch (error) {
 					if (errorStatusCode(error) !== 404) return false;
 				}
-				delete webhookData.webhookId;
-				delete webhookData.webhookSecret;
+				clearSigningState(webhookData);
 				return true;
 			},
 		},
@@ -170,15 +179,35 @@ export class ThunderPhoneTrigger implements INodeType {
 		const request = this.getRequestObject();
 		const response = this.getResponseObject();
 		const webhookData = this.getWorkflowStaticData('node');
+		const webhookId = webhookData.webhookId as string | undefined;
 		const secret = webhookData.webhookSecret as string | undefined;
-		const signature = signatureHeader(this.getHeaderData()['x-thunderphone-signature']);
+		const nowSeconds = Math.floor(Date.now() / 1000);
 
-		if (
-			!secret ||
-			!request.rawBody ||
-			!verifyThunderPhoneSignature(request.rawBody, signature, secret)
-		) {
-			response.status(401).send('Invalid ThunderPhone signature').end();
+		// Signature V2 covers a timestamp, the method, the request target and the body, so a
+		// captured delivery stops verifying after 5 minutes. ThunderPhone has sent it with every
+		// webhook-endpoint delivery since 2026-09-29; the body-only legacy signature is no longer
+		// accepted here because a captured request would verify forever.
+		const header = signatureHeader(this.getHeaderData()['x-thunderphone-signature-v2']);
+		const verdict =
+			secret && request.rawBody
+				? verifyThunderPhoneSignatureV2({
+						header,
+						secret,
+						method: request.method ?? 'POST',
+						targets: [
+							requestTargetFromUrl(this.getNodeWebhookUrl('default') ?? ''),
+							request.originalUrl,
+						],
+						rawBody: request.rawBody,
+						nowSeconds,
+					})
+				: 'invalid';
+		if (verdict !== 'valid') {
+			const message =
+				verdict === 'expired'
+					? 'Expired ThunderPhone signature timestamp'
+					: 'Invalid ThunderPhone signature';
+			response.status(401).send(message).end();
 			return { noWebhookResponse: true };
 		}
 
@@ -186,6 +215,27 @@ export class ThunderPhoneTrigger implements INodeType {
 		const event = this.getNodeParameter('event') as ThunderPhoneTriggerEvent;
 		if (!eventTypesForTrigger(event).includes(String(payload.type))) {
 			response.status(202).send('Ignored event').end();
+			return { noWebhookResponse: true };
+		}
+
+		const eventId = payload.event_id;
+		if (typeof eventId !== 'string' || !eventId || eventId.length > 128) {
+			response.status(400).send('Missing ThunderPhone event_id').end();
+			return { noWebhookResponse: true };
+		}
+		// ThunderPhone delivers at least once and retries with the same event_id, signing each
+		// attempt afresh. A replay of a copy already seen, or a copy arriving while the event is
+		// in flight, gets 200 and starts nothing; a later retry runs (see claimEventId).
+		const { isNew, log } = claimEventId({
+			endpointKey: webhookId ?? '',
+			eventId,
+			signedAt: parseSignatureV2(header)?.timestamp ?? nowSeconds,
+			stored: webhookData.processedEventIds,
+			nowSeconds,
+		});
+		webhookData.processedEventIds = log;
+		if (!isNew) {
+			response.status(200).send('Duplicate event ignored').end();
 			return { noWebhookResponse: true };
 		}
 
