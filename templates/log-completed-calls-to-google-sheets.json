@@ -154,7 +154,7 @@
 						{
 							"id": "98594fd5-8e93-57e7-ba38-b96fb98cae94",
 							"name": "Call link",
-							"value": "=https://app.thunderphone.com/dashboard/call-history/{{ $json.call_id }}",
+							"value": "=https://app.thunderphone.com/zeus/calls/{{ $json.call_id }}",
 							"type": "string"
 						}
 					]

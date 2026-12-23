@@ -110,7 +110,7 @@
 					"value": "",
 					"mode": "list"
 				},
-				"text": "=*Low ThunderPhone call score: {{ $json.data.grade.score }}/100* (threshold {{ $json.scoreThreshold }})\n*Outcome:* {{ $json.data.report?.outcome_label || $json.data.grade.call_outcome }}\n*Agent:* {{ $json.data.agent_name ?? 'n/a' }}\n<https://app.thunderphone.com/dashboard/call-history/{{ $json.data.call_id }}|Open call {{ $json.data.call_id }} in ThunderPhone>",
+				"text": "=*Low ThunderPhone call score: {{ $json.data.grade.score }}/100* (threshold {{ $json.scoreThreshold }})\n*Outcome:* {{ $json.data.report?.outcome_label || $json.data.grade.call_outcome }}\n*Agent:* {{ $json.data.agent_name ?? 'n/a' }}\n<https://app.thunderphone.com/zeus/calls/{{ $json.data.call_id }}|Open call {{ $json.data.call_id }} in ThunderPhone>",
 				"otherOptions": {
 					"includeLinkToWorkflow": false,
 					"mrkdwn": true
